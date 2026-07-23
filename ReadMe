@@ -1,0 +1,18 @@
+"gfortran knmt.f -o knmt"
+knmt.f:117:65:
+
+  117 |      2/1H0,1H1,1H2,1H3,1H4,1H5,1H6,1H7,1H8,1H9,1HC,1HO,1HG,1HX,1HI /
+      |                                                                 1
+Warning: Legacy Extension: Hollerith constant at (1)
+knmt.f:118:20:
+
+  118 |       DATA IBLANK/1H /
+      |                    1
+Warning: Legacy Extension: Hollerith constant at (1)
+knmt.f:205:72:
+
+some warnings appear...........
+Warning: Legacy Extension: Label at (1) is not in the same block as the GOTO statement at (2)
+
+"./knmt < datkin > outkin" or simply "./knmt"
+as inside knmt.f it already reads datkin as i/p and gives outkin as o/p

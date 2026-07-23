@@ -1,0 +1,860 @@
+      PROGRAM KINACE
+ckm$     debug
+C
+C
+C        TWO BODY KINEMATICS PROGRAM (NON-RELATIVISTIC)
+C
+C    REVISED     1971 BY   L. WEST          HEAVY ION USE,
+C                                           RUTHERFORD CROSS-SECTION
+C    REVISED     3/72 BY   M. GREENFIELD    FOIL ENERGY LOSS,
+C                                           8 BE DETECTION EFFICIENCY,
+C                                           QUADRUPOLE SETTINGS
+C    REVISED     5/72 BY   R. WHITE         RANGE IN DETECTOR
+C    REVISED    12/72 BY   G. GUNN          E3 VS. THETA PLOT
+C   BEWARE   1/26/74    THE SQUIRELY M. HUDSON HAS TOUCHED THIS DECK. IT WILL
+C                       NOW GIVE APPROXIMATE  DE/DX INFORMATION FOR ANY OUTGOING
+C      THE QDO CALIBRATION WAS UPDATED BY C.GLOVER...5/8/78
+C PARTICLE. THE RED TIPED CARDS ARE THOSE THAT HAVE BEEN CHANGED OR ARE THE
+C REPLACED CARDS WITH C ADDED IN FIRST COLUMN
+C
+C     PROGRAM WILL ALSO CALCULATE ---
+C         ENERGY OUT OF LIGHT AND HEAVY PARTICLE
+C         ANGLE OUT FOR HEAVY PARTICLE
+C         ANGLES OF OUTGOING PARTICLES IN CM
+C         RATIO OF INTENSITIES(ICM/ILAB) FOR LIGHT AND HEAVY PARTICLES
+C         TO USE THIS LAB CROSS SECTION* RATIO = CM CROSS SECTION
+C         CROSS SECTION RATIO OF THE LIGHT AND HEAVY PARTICLES IN LAB
+C         CHANGE OF ENERGY PER DEGREE (DE/DTH) TO ESTIMATE PEAK WIDTH
+C           DUE TO KINEMATIC ENERGY CHANGE ACROSS THE SLIT
+C
+C  *****************************************************************************
+C     INPUT                                                                    *
+C                                                                              *
+CARD SET  NO. CARDS  FORMAT          PARAMETERS                                *
+C  1 ST    1  (6I3,2X,10A6)     NTARG,ICON,NSTART,NANG,NTO,NPLOT,AFORM         *
+C **********READ NTARG PAIRS OF CARDS 2 AND 3
+C  2 ND    1  (4F10.6,5I5,A1)   AM2,AM1,AM3,AM4,IZ2,IZ1,IZ3,IZ4,NSTATE,IAST    *
+C  3 RD    N  (8F10.6)          GSQ,(STATE(I),I=1,NSTATE)   N = NSTATE/8       *
+C **********                             **********                            *
+C  4 TH   ****** READ IN ONLY IF ICON .GE.2 **********                         *
+C          1  (5F10.6)          ANG,THICK1,THICK2,Z5,XC,DEPTH                  *
+C **********                             **********                            *
+C  5 TH   ****** READ -A- IF NANG.NE.0, READ -B- IF NANG.EQ.0                  *
+C      -A- N  (8F10.6)          ANGLES(I),I=1,NANG          N = NANG/8         *
+C      -B- 1  (3F10.6)          DELTH,ANGMIN,ANGMAX                            *
+C **********                             **********                            *
+C  6 TH   ****** READ -A- IF NTO.LT.0, READ -B- IF NTO.GE.0                    *
+C      -A- N  (8F10.6)          BOMB(I),I=1,NTO)            N = NTO/8          *
+C      -B- 1  (2F10.6)          TDINT,DTO                                      *
+C  *****************************************************************************
+C     CONTROL CHARACTERS
+C
+CARD 1
+C   NTARG     NO. OF TARGETS AND/OR IMPURITIES   MAX=10    DEFAULT = 1
+C   ICON      CONTROL PARAMETER                            DEFAULT = 1
+C         = 1    SIMPLE REACTION CALCULATIONS ONLY,  NO FOIL LOSSES INCLUDED
+C         = 2    SIMPLE REACTION CALCULATIONS,  DEDX DTR AND LOSSES INCLUDED
+C         = 3    8 BE EFFICIENCY ALSO CALCULATED        FOIL LOSSES INCLUDED
+C         = 4    QUADRUPOLE SETTINGS CALCULATION  AND   FOIL LOSSES INCLUDED
+C         = +    THIRD PARTICLE CALCULATION ONLY
+C         = -    THIRD AND FOURTH PARTICLE CALCULATION
+C  (IPAIRT)   SET INTERNALLY BY SIGN OF ICON (=+1 FOR ICON=+N, -1 FOR-N)
+C   NSTART    INDEX OF FIRST STATE READ IN....GD. STATE IS 0 (ZERO)
+C   NANG      ANGLES PARAMETER                   MAX = 100
+C         = 0    AUTOMATIC INCREMENT(=DELTH) IN LAB COORDINATES (DEGREES)
+C         = +N   READ IN  N  ANGLES IN LAB COORDINATES (DEGREES)
+C         = -N   READ IN  N  ANGLES IN  CM COORDINATES (DEGREES)
+C         = 100  AUTOMATIC INCREMENT(=DELTH) IN  CM COORDINATES (DEGREES)
+C   NTO       NO. OF BOMBARDING ENERGIES         MAX = 100 DEFAULT = 1
+C         = +N   AUTO INCREMENT(=DT0) OF  N  BOMBARDING ENERGIES(1ST = TOINT)
+C         = -N   READ IN  N  BOMBARDING ENERGIES
+C   NPLOT     PLOTTING CONTROL PARAMETER
+C         = 0     PLOT USES 51 LINES OF PRINT OUT
+C         = N     PLOT USES  N  LINES OF PRINT OUT      *** N .LT. 102         *
+C       .LT.0    NO PLOT
+C   AFORM(I)  LABELING MESSAGE IN 60 CHARACTERS
+C                             ********************                             *
+CARD 2
+C   AM2,AM1,AM3,AM4     MASSES      TARGET(PROJECTILE,OUTGOING)RESIDUAL        *
+C   IZ2,IZ1,IZ3,IZ4     CHARGES     TARGET(PROJECTILE,OUTGOING)RESIDUAL        *
+C             **** TO INPUT IZ3 ONLY, PUT IN PLACE OF IZ2
+C             **** FOR 8 BE  USE IZ3 = 2
+C   NSTATE    NO. OF STATES(LEVELS) READ IN      MAX=50    DEFAULT = 1
+C   IAST      PLOTTING CHARACTER   -- DEFAULT USES INTERNAL CHARACTERS --
+C                             ********************                             *
+CARD 3
+C   GSQ       Q VALUE OF REACTION TO GROUND STATE OF FOURTH PARTICLE
+C   STATE(I)  EXCITATION ENERGY OF LEVEL I
+C                             ********************                             *
+CARD 4
+C   ANG       TARGET ANGLE(DEGREES) BETWEEN NORMAL AND BEAM
+C   THICK1    TARGET THICKNESS    (MG/(CM**2))
+C   THICK2    STOPPING FOIL THICKNESS   (MG/(CM**2))
+C   Z5        STOPPING FOIL CHARGE
+C   XC        QUADRUPOLE OR 8 BE CONTROL PARAMETER                             *
+C       .LT.10     8 BE DETECTOR TO TARGET DISTANCE IN INCHES
+C       .GT.10     QUADRUPOLE OUTPUT CONTROL               DEFAULT = 12 - IPAIRT
+C    DEPTH     DEPTH OF DE/DX COUNTER
+C                             ********************                             *
+CARD 5
+C   ANGLES(I) ANGLES FOR CALCULATION -- CONVERTED TO RADIANS IN PROGRAM --
+C   DELTH     ANGLE INCREMENT IN DEGREES                   DEFAULT = 5.0
+C   ANGMIN    MINIMUM ANGLE
+C   ANGMX     MAXIMUM ANGLE
+C                             ********************                             *
+CARD 6
+C   BOMB(I)   BOMBARDING ENERGIES
+C   TOINT     LOWEST BOMBARDING ENERGY                     DEFAULT = ERROR/STOP
+C   DTO       ENERGY INCREMENT IN MEV                      DEFAULT = 1.0
+C  ***************************************************************************
+      DIMENSION AFORM(12),BOMB(100),ANGLES(100),NSS(10),GS(10),E(100)
+      DIMENSION ISYM(16),IASTX(10),STATE(50,10),XM(4,10),XZ(4,10)
+      COMMON /POLISH/ VA(2,20) ,VB(2,20)
+      COMMON /PLOT/  NPLOT,JPLOT
+      COMMON /LOSSES/ DEPTH,ELOST,RAN,AM3,Z3,RANGG
+      DATAISYM(1),ISYM(2),ISYM(3),ISYM(4),ISYM(5),ISYM(6),ISYM(7),ISYM(8
+     1),ISYM(9),ISYM(10),ISYM(11),ISYM(12),ISYM(13),ISYM(14),ISYM(15)
+     2/1H0,1H1,1H2,1H3,1H4,1H5,1H6,1H7,1H8,1H9,1HC,1HO,1HG,1HX,1HI /
+      DATA IBLANK/1H /
+      OPEN(UNIT=7,FILE='datkin')
+      OPEN(UNIT=8,FILE='outkin')
+      DEPTH = 0.0
+      ANG = 0.0
+      THICK1 = 0.0
+      THICK2=0.0
+      Z5 = 0.0
+  100 READ(7,*) NTARG,ICON,NSTART,NANG,NTO,NPLOT        !,(AFORM(I),I =1,10)
+ckm      write(*,*) 'NTARG,ICON,NSTART,NANG,NTO,NPLOT'       !,(AFORM(I),I =1,10)
+ckm      write(*,*) NTARG,ICON,NSTART,NANG,NTO,NPLOT       !,(AFORM(I),I =1,10)
+ckm  100 READ(5,1100) NTARG,ICON,NSTART,NANG,NTO,NPLOT,(AFORM(I),I =1,10)
+      IF( NTARG.LE.0) NTARG = 1
+      IF(NTARG.GT.10) NTARG =  10
+      IF(ICON.EQ.0) ICON = 1
+      NIN = 1
+      IF((ICON.NE.-2).AND.(ICON.NE.-4)) GO TO 103
+      NTARG = NTARG*2
+      ICON = IABS(ICON)
+      NIN = 2
+  103 CONTINUE
+      IPAIRT = ICON/IABS(ICON)
+      ICON = IABS(ICON)
+      IF(ICON.GT.4)ICON=1
+      IF(NANG.GT.100) NANG = 99
+      ISWICH = NANG
+      IF(NANG.EQ.0) ISWICH = 1
+      NANG = IABS(NANG)
+      IF(NANG.NE.100) GO TO 105
+  104 NANG = 0
+      ISWICH = -1
+  105 CONTINUE
+      IF(NTO.EQ.0) NTO = 1
+      IF(NTO.GT.100) NTO = 100
+      IF(NPLOT.EQ.0) NPLOT = 51
+      IF(NPLOT.GT.102) NPLOT = 51
+      IP = IABS(NPLOT)
+      IF((IP.LT.3).AND.(NPLOT.GT.0))NPLOT = NPLOT*50 + 1
+      DO1160 IT = 1,NTARG,NIN
+      READ(7,*) AM2,AM1,AM3,AM4,IZ2,IZ1,IZ3,IZ4,NSTATE,IAST
+ckm      write(*,*) 'AM2,AM1,AM3,AM4,IZ2,IZ1,IZ3,IZ4,NSTATE,IAST'
+ckm      write(*,*) AM2,AM1,AM3,AM4,IZ2,IZ1,IZ3,IZ4,NSTATE,IAST
+ckm      READ(5,1103) AM2,AM1,AM3,AM4,IZ2,IZ1,IZ3,IZ4,NSTATE,IAST
+      IF(IZ3.LE.0)IZ3 = IZ2
+      IF(NSTATE.LE.0) NSTATE = 1
+      IF(NSTATE.GT.50) NSTATE = 50
+      READ(7,*)GS(IT),(STATE(I,IT) , I=1,NSTATE)
+ckm      write(*,*)'GS(IT),(STATE(I,IT) , I=1,NSTATE)'
+ckm      write(*,*)GS(IT),(STATE(I,IT) , I=1,NSTATE)
+ckm      READ(5,1140)GS(IT),(STATE(I,IT) , I=1,NSTATE)
+      DO 106 NI = 1,NIN
+       IIT=IT
+      XM(1,IIT) = AM1
+      XM(2,IIT) = AM2
+      XM(3,IIT) = AM3
+      XM(4,IIT) = AM4
+      XZ(1,IIT) =IZ1
+      XZ(2,IIT) =IZ2
+      XZ(3,IIT) =IZ3
+      XZ(4,IIT) =IZ4
+      NSS(IIT) = NSTATE
+      IASTX(IIT) = IAST
+      IIT = IIT + 1
+  106 CONTINUE
+ 1160 CONTINUE
+      IF(NIN.EQ.1) GO TO 1161
+      DO 108 IT=2,NTARG,2
+      IT1 = IT-1
+      XM(3,IT)=XM(4,IT1)
+      XM(4,IT)=XM(3,IT1)
+      XZ(3,IT)=XZ(4,IT1)
+      XZ(4,IT)=XZ(3,IT1)
+      GS(IT) = GS(IT1)
+      DO107 I=1,NSTATE
+      STATE(I,IT)=STATE(I,IT1)
+  107 CONTINUE
+  108 CONTINUE
+ 1161 CONTINUE
+      IF(ICON.GE.2) then
+      READ(7,*)ANG,THICK1,THICK2,Z5,XC,DEPTH
+ckm      write(*,*)'ANG,THICK1,THICK2,Z5,XC,DEPTH'
+ckm      write(*,*)ANG,THICK1,THICK2,Z5,XC,DEPTH
+      endif
+ckm      IF(ICON.GE.2)READ(5,1140)ANG,THICK1,THICK2,Z5,XC,DEPTH
+      MC = XC
+      IF((MC.EQ.0).AND.(ICON.EQ.3))MC=4
+C ANGLES ARE CONVERTED TO RADIANS, AND STORED IN THE ARRAY "ANGLES(J)"
+      IF(NANG) 120,120,140
+  120 READ(7,*) DELTH,ANGMIN,ANGMX
+ckm      write(*,*) 'DELTH,ANGMIN,ANGMX'
+ckm      write(*,*) DELTH,ANGMIN,ANGMX
+ckm  120 READ(5,1140) DELTH,ANGMIN,ANGMX
+      IF(DELTH.EQ.0.0) DELTH = 5.0
+      DTH=DELTH/57.2958
+      ANGLES(1)=ANGMIN/57.2958
+      ANGMX = ANGMX/57.2958
+      IF(ANGMX.EQ.0.0) ANGMX=3.1415928
+      DO 126 J=2,100
+      ANGLES(J)=ANGLES(J-1) + DTH
+      IF(ANGLES(J)-ANGMX    ) 126,127,128
+  126 CONTINUE
+  127 NANG=J
+      GO TO 130
+  128 NANG=J-1
+      GO TO 130
+  140 READ(7,*) (ANGLES(I), I=1,NANG)
+ckm      write(*,*) (ANGLES(I), I=1,NANG)
+ckm      write(*,*) '(ANGLES(I), I=1,NANG)'
+ckm  140 READ(5,1140) (ANGLES(I), I=1,NANG)
+      DO 141 J=1,NANG
+  141 ANGLES(J)=ANGLES(J)/57.2958
+  130 IF(ISWICH) 131,150,150
+  131 DO 132 J=2,NANG
+  132 ANGLES(J)=-ANGLES(J)
+C BOMBARDING ENERGIES ARE STORED IN THE ARRAY "BOMB(I)"
+  150 IF(NTO)151,153,153
+  151 NTO = IABS(NTO)
+      READ(7,*) (BOMB(I), I=1,NTO)
+ckm      write(*,*) '(BOMB(I), I=1,NTO)'
+ckm      write(*,*) (BOMB(I), I=1,NTO)
+ckm      READ(5,1140) (BOMB(I), I=1,NTO)
+      GO TO 160
+  153 READ(7,*) TOINT,DTO
+ckm      write(*,*)' TOINT,DTO'
+ckm      write(*,*) TOINT,DTO
+ckm  153 READ(5,1140) TOINT,DTO
+      IF(TOINT.EQ.0.0) GO TO  899
+      IF(DTO.EQ.0.0) DTO = 1.0
+      BOMB(1)=TOINT
+      DO 156 I=2,NTO
+  156 BOMB(I)=BOMB(I-1)+DTO
+  160 CONTINUE
+      IF(NANG.LE.2) NPLOT = -1
+      NPAGE=0
+      DO 14 II1 =1,NTO
+      E(II1) = 0.0
+   14 CONTINUE
+      DO 871 NE=1,NTO
+      E1=BOMB(NE)
+C     CALCULATE INITIAL BEAM ENERGY LOSS THROUGH TARGET
+      IF(THICK1.LE.0.0)GO TO 13
+      IF (Z1.EQ.0.) GO TO 13
+      THICK =THICK1/ABS(COS(ANG/57.2958))
+      ITC = IFIX(Z2)
+      IC =IFIX (Z1)
+      CALL LOSS (E1,IC,ITC,THICK)
+  13  CONTINUE
+      DO 1871 IT = 1,NTARG
+      AM1 = XM(1,IT)
+      AM2 = XM(2,IT)
+      AM3 = XM(3,IT)
+      AM4 = XM(4,IT)
+       Z1 = XZ(1,IT)
+       Z2 = XZ(2,IT)
+       Z3 = XZ(3,IT)
+       Z4 = XZ(4,IT)
+      NSTATE = NSS(IT)
+      GSQ = GS(IT)
+C
+      SUM34=AM3+AM4
+      PROD13=AM1*AM3
+      RAT43=AM4/AM3
+C
+      DO 870 NS=1,NSTATE
+      E5 = 0.0                                                          DETR
+      E6 = 0.0                                                          DETR
+      Q=GSQ-STATE(NS,IT)
+      C1=(SUM34-AM1+SUM34*Q/E1)/AM1
+      ET=E1+Q
+      IF(ET.LE.0.0) GO TO 870
+      C3=C1*RAT43
+      EFACT1=PROD13*E1/SUM34**2
+      E3CM=AM4/SUM34*(AM2*E1/(AM1+AM2) + Q)
+      IF(E3CM.LT.0.0) GO TO 870
+      SQR=SQRT(EFACT1*E3CM)
+      CONDIT=C3-1.0
+      IF(CONDIT) 240,245,250
+  240 SQRC3=SQRT(C3)
+      ANGMAX=ASIN(SQRC3)
+      NSOLS=2
+      GO TO 252
+  245 ANGMAX=1.5070763
+      NSOLS=1
+      GO TO 252
+  250 ANGMAX=3.1415926
+      NSOLS=1
+  252 CONTINUE
+      NPAGE=NPAGE+1
+      NCNT=NS-1+NSTART
+C
+      IF((IP.LT.3).AND.(NPLOT.GT.0))GO TO 390
+      IF(NANG.GT.5)WRITE(8,1310) NPAGE
+ckm      WRITE(8,1312) (AFORM(I),I=1,10)
+      SST = STATE ( NS,IT)
+      WRITE(8,1313)AM2,Z2,BOMB(NE),SST,NCNT,AM1,Z1,E1,Q,AM3,Z3,DEPTH,
+     $ AM4,Z4,THICK1,ANG
+      IF(THICK2.NE.0.0)WRITE(8,1314)Z5,THICK2
+      GO TO(320,320,330,335),ICON
+  320 IF(IPAIRT.LE.0)WRITE(8,1325)
+      IF(IPAIRT.GT.0)WRITE(8,1320)
+      GO TO 390
+  330 IF(IPAIRT.LE.0)WRITE(8,1329) MC
+      IF(IPAIRT.GT.0)WRITE(8,1330) MC
+      GO TO 390
+  335 WRITE(8,1335)
+  390 CONTINUE
+C
+      DO 820 NA=1,NANG
+      IF(ANGLES(NA)) 500,402,402
+  402 TH3=ANGLES(NA)
+      IF(TH3-ANGMAX) 404,404,850
+  404 STH3=SIN(TH3)
+      CTH=COS(TH3)
+      DISC=C3-STH3**2
+      SQRD=SQRT(DISC)
+      NSIGN=1.0
+  415 AP=CTH+NSIGN*SQRD
+      E3=EFACT1*AP**2
+      IF(E3.LE.0.0) GO TO 870
+      ST3CM=SQRT(E3/E3CM)*STH3
+      T3CM=ASIN(ST3CM)
+      C3CM=E3-E3CM-EFACT1
+      IF(C3CM) 428,428,429
+  428 T3CM=3.1415926-T3CM
+  429 CONTINUE
+      GO TO 600
+C
+C WHEN CENTER OF MASS ANGLES ARE INPUTTED....
+  500 T3CM=-ANGLES(NA)
+      CT3CM=COS(T3CM)
+      ST3CM=SIN(T3CM)
+      E3CM=AM4/SUM34*(AM2*E1/(AM1+AM2) + Q)
+      E3=E3CM+AM1*AM3*E1/SUM34**2 + 2.0*SQR*CT3CM
+      IF(E3.LE.0.0) GO TO 870
+      STH3=SQRT(E3CM/E3)*ST3CM
+      TH3=ASIN(STH3)
+      FACT2=E3+AM1*E1/AM3-E3CM
+      IF(FACT2) 531,532,532
+  531 TH3=3.1415926-TH3
+  532 CONTINUE
+  600 CONTINUE
+      TH3D=TH3*57.2958
+      T3CMD=T3CM*57.2958
+  701 RATIO3=SQR*SQRD/E3
+      DETH3=-NSIGN*2.0*STH3*SQR/RATIO3/57.2958*1000.
+      IF(NSIGN.GE.0)  E(NA) = E3
+C   CALCULATE RUTHERFORD SCATTERING CROSS-SECTION
+      IF(NS.NE.1) GO TO 741
+  740 IF(TH3) 741,741,743                                               RUTH
+  741 CS3CM=0.0                                                         RUTH
+      GO TO 745                                                         RUTH
+  743 ERCM=AM2*E1/(AM1+AM2)                                             RUTH
+      CS3CM=1.2956*(Z1*Z2/ERCM/SIN(T3CM/2.0)**2)**2                     RUTH
+  745 CONTINUE                                                          RUTH
+C
+      ANGL = ANG
+      E4 = ET-E3
+      STH4=SQRT(E3/E4/RAT43)*STH3
+      TH4=ASIN(STH4)
+      IF(AM3*E3-AM4*E4-AM1*E1) 611,611,610
+  610 TH4=3.1415926-TH4
+  611 TH4D=TH4*57.2958
+      T4CM=3.1415926-T3CM
+      T4CMD=T4CM*57.2958
+      RATIO4=SQR*SQRT(C1/RAT43-STH4**2)/E4
+      E4CM = E3CM*AM3/AM4
+      SQR4 = SQRT(EFACT1*E4CM)
+      DETH4 = -NSIGN*2.0*STH4*SQR4/RATIO4/57.2958*1000.
+      IF(ICON.EQ.1) GO TO 10
+      IF(THICK1.LE.0.0) GO TO 10
+C     DETERMINE AVERAGE THICKNESS SEEN BY PARTICLE 4
+      IF (Z4.LT.0.01) GO TO 11
+      THICK  = THICK1/ABS(COS(ABS(TH4D+ANGL)/57.2958))
+      IF (THICK/THICK1.LT.10.) GO TO 8000
+      WRITE (8,8001)
+ 8000 CONTINUE
+      IC=IFIX(Z4+.01)
+      ITC=IFIX(Z2+.01)
+C     CALCULATE ENERGY LOSS DUE TO PARTICLE 4 THROUGH THE TARGET (2)
+      CALL LOSS (E4,IC,ITC,THICK)
+      IF  (Z5.EQ.0.00) GO TO 11
+      ITC = IFIX(Z5)
+C     CALCULATE ENERGY LOSS DUE TO PARTICLE 4 THROUGH THE FOIL (5)
+      CALL LOSS (E4,IC,ITC,THICK2)
+  11  CONTINUE
+C
+      IF(ICON.EQ.1) GO TO 10
+C     DETERMINE AVERAGE THICKNESS SEEN BY PARTICLE 3
+      IF(THICK1.LE.0.0) GO TO 5000
+      THICK  = THICK1/ABS(COS(ABS(TH3D-ANGL)/57.2958))
+      IF (THICK/THICK1.LT.10.) GO TO 5000
+      WRITE (8,5001)
+ 5000 CONTINUE
+C     FOR 8BE PARTICLES THICKNESS REMAINS THE SAME AND THE ENERGY IS    8 BE
+C     ASSUMED TO BE HALF OF TOTAL AS IF SPLIT INTO TO EQUAL ENERY ALPHAS8 BE
+      IF(ICON.NE.3)GO TO 5002
+      EBER = E3
+      CALL EFF(EBER,DETH3,MC,EF,RES)                                    8 BE
+      E3 = E3/2.0
+C     CALCULATE ENERGY LOSS DUE TO PARTICLE 3 THROUGH THE TARGET (2)
+ 5002 IC = IFIX(Z3)
+      ITC = IFIX(Z2)
+      IF(ITC.LE.0)GO TO 9000
+      CALL LOSS (E3,IC,ITC,THICK)
+ 9000 CONTINUE
+C     CALCULATE ENERGY LOSS DUE TO PARTICLE 3 THROUGH THE FOIL (5)
+      IF  (Z5.EQ.0.00) GO TO 10
+      ITC = IFIX(Z5)
+      CALL LOSS (E3,IC,ITC,THICK2)
+  10  CONTINUE
+C
+      ELOST = 0.0
+      IF(NSIGN .LE.0) GO TO 801
+      IF(ICON.EQ.3) GO TO 795                                           DETR
+      IF(Z3.LE..00)GO TO 795                                               AO399
+C     IF((Z3.LE..00).OR.(AM3.GT.10.0))GO TO 795                         DETR
+C     IF(Z3.GT.3.0) GO TO 795                                           DETR
+      IF(E3.EQ.0.0) GO TO 795
+      RANGE = RANGER(E3,E5,AM3,Z3,RANG1)                                DETR
+      RANGE = RANGE/2.33*1.0E+4                                         DETR
+      E5 = E3                                                           DETR
+      IF(RANGE.LT.0.0) GO TO 795
+      RANGG = RANG1
+      RAN = RANGE
+      IF(DEPTH.GT.0.0) CALL PIDLOS     (E3)
+      GO TO 796                                                         DETR
+  795 RANGE = 0.0                                                       DETR
+  796 IF(IPAIRT.GE.0)GO TO 800                                          DETR
+      IF(Z4.LE..00)GO TO 800                                              AO412
+C     IF((Z4.LE..00).OR.(AM4.GT.10.0))GO TO 800                         DETR
+C     IF(Z4.GT.3.0) GO TO 800                                           DETR
+      IF(E4.EQ.0.0) GO TO 800
+      RANGE2 = RANGER(E4,E6,AM4,Z4,RANG2)                               DETR
+      RANGE2 = RANGE2/2.33*1.0E+4                                       DETR
+      E6 = E4                                                           DETR
+      IF(RANGE2.LT.0.0)GO TO 800
+      GO TO 801                                                         DETR
+  800 RANGE2 = 0.0                                                      DETR
+  801 CONTINUE                                                          DETR
+C
+      IF((IP.LT.3).AND.(NPLOT.GT.0))GO TO 820
+      GO TO(901,902,903,904),ICON
+  901 CONTINUE
+  902 IF(IPAIRT.GT.0) GO TO 1001
+      WRITE(8,1902)TH3D,E3,T3CMD,RATIO3,DETH3, RANGE,CS3CM,TH4D,E4,T4CMD,
+     1,RATIO4,DETH4, RANGE2
+      GO TO 910
+ 1001 WRITE(8,1901)TH3D,E3,T3CMD,RATIO3,DETH3 ,RANGE,CS3CM,ELOST
+      GO TO 910
+  903 CONTINUE
+C     FIND TOTAL ENERGY BY ADDING ALPHA ENERGIES PLUS SEPARATION ENERGY 8 BE
+      E3 = 2.0000*E3+.093                                               8 BE
+      IF(IPAIRT.GT.0) GO TO 1003                                        8 BE
+      WRITE(8,1904)TH3D,EBER,E3,T3CMD,RATIO3,DETH3 ,EF,RES,TH4D,E4,T4C  8 BE
+     1MD,RATIO4,DETH4 ,RANGE2                                           8 BE
+      GO TO 910                                                         8 BE
+ 1003 WRITE(8,1903)TH3D,EBER,E3,T3CMD,RATIO3,DETH3 ,EF,RES              8 BE
+      GO TO 910
+C
+  904 CONTINUE
+      IPCL = 3                                                          QUAD
+      IT1 = (IT/2)*2
+      IF(IT1.EQ.IT) IPCL = 4
+ 9050 P3 = SQRT(AM3 * 2. * 931.478 * E3)                                QUAD
+      P = P3/Z3
+      CALL QD0(P3,Z3,3)
+  905 WRITE(8,1905)IPCL,TH3D,E3,T3CMD,RATIO3,DETH3 ,RANGE,CS3CM,P ,Z3,VA
+     1 (1,1),VB(1,1) ,ELOST                                             QUAD
+      ITC = Z3                                                          QUAD
+      IF(ITC.LE.1) GO TO 908
+      IF(ITC.GT.5) ITC = 5                                              QUAD
+      DO 907 I = 2,ITC                                                  QUAD
+      QD  = Z3 - FLOAT(I-1)                                             QUAD
+      P = P3/QD
+      WRITE(8,1906)P,QD,VA(1,I),VB(1,I)                                 QUAD
+  907 CONTINUE                                                          QUAD
+  908 CONTINUE
+  910 CONTINUE
+C
+C IF TWO SOLUTIONS EXIST, PROCESS IS REPEATED.
+      IF(NSOLS-1) 820,820,811
+  811 IF(NSIGN)820,820,812
+  812 NSIGN=-1
+      GO TO 415
+  820 CONTINUE
+C
+  850 CONTINUE
+  860 ANGD=ANGMAX*57.2958
+      IF(IP.GT.3)WRITE(8,1861)ANGD
+      IF(NPLOT.LT.0) GO TO 77
+      IAST = IASTX(IT)
+      IF(IAST.NE.IBLANK)GO TO 789
+      ITT = IT + 9                                                      PLOT
+      IAST = ISYM(ITT)                                                  PLOT
+      IF(IT.EQ.1)IAST = ISYM(NS)                                        PLOT
+  789 CONTINUE
+      IF(NS.GT.10) IAST = IBLANK
+      DO 1 IABC = 1,NANG
+      ANGLES(IABC) = ANGLES(IABC)/3.14159 *180.
+    1 CONTINUE
+      ID = 0
+      IF(IT.GT.1)GO TO 69                                               PLOT
+      IF(NS.GT.1) GO TO 69                                              PLOT
+      NANG1 = NANG + 1                                                  PLOT
+      NANG2 = NANG + 2                                                  PLOT
+       ANGLES(NANG1) = -10.                                             PLOT
+       ANGLES(NANG2) = 190.                                             PLOT
+      E(NANG1) = E(NANG)                                                PLOT
+      NSTAT = NSTATE
+      IF(NSTATE.GT.10) NSTAT = 10
+      ESCALE = STATE(NSTAT ,1) - STATE(1,1)
+      CZ = C1-SUM34*ESCALE/E1/AM1
+      ELAST = EFACT1*(SQRT(CZ*RAT43)-1)**2
+      E(NANG2) = ELAST
+      CALL DWPLOT(IAST,ANGLES,E,NANG2,1,1,ID,-1,AFORM)
+   69 CONTINUE
+      I1= 1
+      IF((IT.GE.NTARG).AND.(NS.GE.NSTATE)) I1 = 3
+      CALL DWPLOT(IAST,ANGLES,E,NANG,1,1,ID,I1,AFORM)
+      DO 2 IABC = 1,NANG
+      ANGLES(IABC) = ANGLES(IABC)*3.14159  /180.
+    2 CONTINUE
+   77 CONTINUE
+      IF(NSOLS .EQ. 1) GO TO 870
+      WRITE(8,1864)
+  870 CONTINUE
+ 1871 CONTINUE
+  871 CONTINUE
+ckp      GO TO 100
+899   go to 99999
+C  ***************************************************************************
+ 1100 FORMAT(6I3,2X,10A6)
+ 1101 FORMAT(8F10.0)
+ 1102 FORMAT(4F10.6,I5)
+ 1103 FORMAT(4F10.6,5I5,1A1)
+ 1140 FORMAT(8F10.6)
+ 1310 FORMAT (34H1TWO BODY KINEMATICS SUPER VERSION, 30X, 4HPAGE,I5)
+ 1312 FORMAT(1H0,30X,10A6)
+ 1313 FORMAT(1H0,8X,8HMASS2 = ,F9.4,10X,5HZ2 = ,F5.0,10X,11HINC. ENERGY
+     1,F7.3,8X,11HEXC. ENERGY,F7.3,10X,6HLEVEL ,I3,
+     2/      1H ,8X,8HMASS1 = ,F9.4,10X,5HZ1 = ,F5.0,10X,11HEINC-DETARG,,
+     3 F7.3,8X,8HQ-VALUE ,3X,F7.3,
+     4/      1H ,8X,8HMASS3 = ,F9.4,10X,5HZ3 = ,F5.0,36X,11HDEDX DEPTH ,
+     $ F6.1 ,
+     6/      1H ,8X,8HMASS4 = ,F9.4,10X,5HZ4 = ,F5.0,10X,11HTARG THICK ,   /
+     7F7.3,8X,11HTARG ANGLE ,F7.3 )
+ 1314 FORMAT(1H0,10X,7HCHARGE ,F3.0,25H STOPPING FOIL THICKNESS , F7.3)
+ 1320 FORMAT(100H0   ANGLE3      ENERGY3      ANGCM3     ICM/L3     DE/D
+     1TH3      DEPTH        SIGRUTH    ELOSS                         )    )
+ 1325 FORMAT(132H0   ANGLE3    ENERGY3    ANGCM3   ICM/L3   DE/DTH3    D
+     1EPTH3     SIGRUTH     ANGLE4    ENERGY4    ANGCM4   ICM/L4   DE/DT
+     2H4   DEPTH4              )
+ 1329 FORMAT(48 H0     BE8 KINEMATICS CALCULATION... DETECTOR IS ,I4,
+     1 20H INCHES FROM TARGET
+     2     //132H0   ANGLE3  ENERGY3  EFF.ENERGY ANGCM3   IC/L3  DE/DTH3
+     3 EFFICIENCY RESOLUTION  ANGLE4  ENERGY4   ANGCM4  ICM/L4  DE/DTH4
+     4   DEPTH4                )
+ 1330 FORMAT(48 H0     BE8 KINEMATICS CALCULATION... DETECTOR IS ,I4,
+     1 20H INCHES FROM TARGET
+     2     //100H0  ANGLE3      ENERGY3   EFF. ENERGY     ANGCM3     ICM
+     2/L3     DE/DTH3     EFFICIENCY   RESOLUTION                     )
+ 1335 FORMAT(132H0 PARTICLE  ANGLE     ENERGY     ANGCM    ICM/L    DE/D
+     1TH     DEPTH     SIGRUTH     MOMENTUM  CHARGE    QUADA      QUADB
+     2    ELOSS                  )
+ 1861 FORMAT(35H MAXIMUM ANGLE FOR LIGHT PARTICLE =, F7.2)
+ 1864 FORMAT( 50H0BOTH SOLUTIONS WERE PRINTED OUT AT EACH LAB ANGLE)
+ 1901 FORMAT(2X,F7.2,5X,F8.4,5X,F7.2,5X,F6.3,5X,F7.1,5X,F7.2,5X,E10.3,
+     $ 4X,F4.1)
+ 1902 FORMAT(2X,F7.2,3X,F8.4,3X,F7.2,3X,F6.3,3X,F7.1,3X,F7.2,3X,E10.3,3X
+     1,F7.2,3X,F8.4,3X,F7.2,3X,F6.3,3X,F7.1,3X,F7.2)
+ 1903 FORMAT(2X,F7.2,5X,F8.4,5X,F8.4,5X,F7.2,5X,F6.3,5X,F7.1,5X,F8.4,3X,
+     1 F10.2)
+ 1904 FORMAT(2X,F7.2,2X,F7.3,3X,F7.3,2X,F7.2,2X,F6.3,2X,F7.1,2X,F7.4,3X,
+     1 F9.1,3X, F7.2,2X,F7.3,2X,F7.2,2X,F6.3,2X,F7.1,2X,F7.3    )
+ 1905 FORMAT(5X,I3,2X,F7.2,3X,F8.4,3X,F7.2,3X,F6.3,3X,F7.1,3X,F7.2,3X,E1
+     10.3,3X,F8.2,3X,F4.0,3X,2(F8.2,3X),2X,F4.1)
+ 1906 FORMAT(83X,F8.2,3X,F4.0,3X,2(F8.2,3X))
+ 1908 FORMAT(5X,I3,2X,F7.2,3X,F8.4,3X,F7.2,3X,F6.3,3X,F7.1,3X,F7.2,16X,
+     1   F8.2,3X,F4.0,3X,2(F8.2,3X) ,2X,F4.1)
+ 5001 FORMAT (4X,50H PARTICLE 3 CANNOT GET OUT OF TARGET FOIL          )
+ 8001 FORMAT (4X,50H PARTICLE 4 CANNOT GET OUT OF TARGET FOIL          )
+99999      END
+      FUNCTION RANGER(E3,E5,AM3,ZOUT,RANG)
+      IF(E5.EQ.0.0)RANG=0.0
+      DEDX1=0.0
+      AMULT=-1.0
+      AREA=0.0
+      EMIN=AMIN1(E3,E5)
+      EMAX=AMAX1(E3,E5)
+      EN=EMIN
+      IF(EMIN.NE.0.0)DEDX1=1./DEDX(EN,AM3,ZOUT)
+      IF((EMIN+.1).GE.EMAX)GO TO 2
+      IF((EMIN+.1).GE.EMAX)GO TO 2
+      IF((EMIN+.1).GE.EMAX)GO TO 2
+      J=(EMAX-EMIN)/.1
+      DO 1 I=1,J
+      EN=EN+.1
+      DEDX2=1./DEDX(EN,AM3,ZOUT)
+      AREA=AREA+.1*((DEDX2-DEDX1)/2.+DEDX1)
+    1 DEDX1=DEDX2
+    2 STEP=EMAX-EN
+      DEDX2=1./DEDX(EMAX,AM3,ZOUT)
+      AREA=AREA+STEP*((DEDX2-DEDX1)+DEDX1)
+      IF(E3.GT.E5)AMULT=1.0
+      AMULT=RANG+AMULT*AREA
+      RANG=AMULT
+      RANGER=RANG
+      RETURN
+      END
+      FUNCTION DEDX(E,WI,ZI)
+      DOUBLE PRECISION I,M
+      DATA W,Z,X0,X1,C1,A,M/28.086,14.,.1,3.,4.38,.0874,3.586/
+      BETA=SQRT(2./WI*E/931.48)
+      ZIE=ZI*TANH(BETA/.0072972*1.2533141/ZI)
+      RHO=1.0+0.035*(ZI**1.5+Z**0.5)
+      BTERM=BETA*BETA/(1.0-BETA*BETA)
+      I=Z**(-.6666666667)-8.33/(Z*Z)+26.04/(Z*Z*Z)-18.384/Z**4
+      I=11.80E-6*Z*EXP(I)
+      IF(E.GT.1.2)I=I*(1.0-0.25*EXP(-100./E))
+      TEMP=1.0/(1.0+1.0/(1835.*WI))
+      QMAX=1.022*BTERM*TEMP*TEMP
+      TEMP=1.0+2.0/WI*E/WI*TEMP/791694.235
+      QMAX=QMAX/TEMP
+      AE=SQRT(1.022*BTERM*QMAX)/I
+      X=ALOG10(BTERM)
+      IF(X.LE.X0)DELTA=0.0
+      IF((X0.LT.X).AND.(X.LT.X1))DELTA=X-C1+A*(X1-X)**M
+      IF(X1.LE.X)DELTA=X-C1
+      TEMP=1.0/RHO
+      TEMP=AE**TEMP
+      IF(AE.LE.88)TEMP=EXP(-TEMP)
+      IF(AE.GT.88)TEMP=0.0
+      DEDX=ALOG(AE/(1.0-TEMP)**RHO)-BETA*BETA-DELTA/2.
+      DEDX=0.30711*Z*ZIE*ZIE/W*DEDX/BETA/BETA
+      RETURN
+      END
+      SUBROUTINE PIDLOS(E3)
+      COMMON /LOSSES/ DX,ELOSS,RANGE,A3,Z3,RANG
+      EN = 0.0
+      IF(RANGE.LE.DX) GO TO 120
+      D = RANGE - DX
+      X = 1.0
+      EN = E3
+      M = 1
+  100 E5 = EN
+      EN = EN - 0.1*X
+      IF(EN.LE.0.0)GO TO 120
+      RANGE2= RANGER(EN,E5,A3,Z3,RANG)
+      RANGE2= RANGE2/2.33*1.0E+4
+c      CALL SSWTCH(2,NOW)
+      IF(NOW.EQ.1) GO TO 120
+      M1 = M - ((M/2)*2)
+      IF((RANGE2.GT.D).AND.(M1.EQ.1))GO TO 100
+      IF((RANGE2.LT.D).AND.(M1.EQ.0))GO TO 100
+      D1 = ABS(RANGE-RANGE2-D)
+      IF(D1.LT.0.01) GO TO 120
+      X = -0.01*X
+      AX = ABS(X)
+      IF(AX.LE.0.00002) GO TO 120
+      M = M + 1
+      GO TO 100
+  120 CONTINUE
+      ELOSS = E3 - EN
+      RETURN
+      END
+      SUBROUTINE QD0(P3,Z3,JJ)
+      COMMON /POLISH/ VA(2,20) ,VB(2,20)
+C      QDO CALIBRATION 5/08/78 A.D.FRAWLEY...PROG. MOD. BY C.GLOVER
+C      B*RHO DATA WAS BEST FIT BY A QUADRATIC OF THE FORM
+C      FOR CURRENT IA@  A1 + A2*X + A3*(X**2)    WHERE X=B*RHO
+C          CURRENT IB@  B1 + B2*X + B3*(X**2)
+C
+       DATA A1,A2,A3,B1,B2,B3/-6.5,.3331,-.000124,-6.713,.3242,-.000148/
+      J = JJ - 2
+      N = IFIX(Z3+.1)
+      IF(N.GT.5) N=5
+      DO 3 I =1,N
+      Q=Z3-FLOAT(I-1)
+      IF (Q) 2,2,4
+ 4    CONTINUE
+      PQ=P3/Q
+       BLENSA = A1 + A2*PQ + A3*(PQ*PQ)
+       BLENSB = B1 + B2*PQ + B3*(PQ*PQ)
+      VA(J,I) = BLENSA
+      VB(J,I) = BLENSB
+ 3    CONTINUE
+ 2    CONTINUE
+      RETURN
+      END
+      SUBROUTINE EFF(E,DETH3,N,EF,RES)
+      DIMENSION A(4),B(4),C(4),D(4)
+C     SUBROUTINE FOR APPROXIMATE EFFECTIVE 8BE EFFICIENCY AND RESOLUTION
+C     WHERE E IS 8BE ENERGY, DETH3 IS ENERGY RESOLUTION PER DEGREE AND N
+C     IS THE NUMBER OF INCHES TARGET IS FROM DETECTOR
+      DATA A(1),A(2),A(3),A(4)/0.000,-.0023,-.0009,+.0035/,
+     1 B(1),B(2),B(3),B(4)/0.000,+.188,+.185,+.032/,
+     1 C(1),C(2),C(3),C(4)/0.000,-.050,-.050,+.020/,
+     1 D(1),D(2),D(3),D(4)/0.000,+4.40,+4.40,+1.80/
+      IF((N.EQ.4).AND.(E.LT.15.))GO TO 2
+      GO TO 3
+    2 EF=-.000439+.003542*E-.000009*E**2+.000005*E**3
+      ANG=2.086-.0082*E
+      GO TO 4
+    3 EF = A(N)*E+B(N)
+      ANG=C(N)*E+D(N)
+    4 RES= ANG*DETH3
+      RETURN
+      END
+      SUBROUTINE LOSS (EI,IC,ITC,THICK)
+C     SUBROUTIN LOSS FOR CALCULATING ENERGY LOSS FOR PARTICLES OF CHARGE
+C     IC AND INITIAL ENERGY EI THROUGH THICKNESS (MG/CM**2)) OF A FOIL
+C     WITH CHARGE ITC.  INCIDENT ENERGY IS THEN CHANGED TO THE EXIT
+C     ENERGY AFTER PASSING THROUGH GIVEN FOIL.
+      DIMENSION P(15,100,2)
+C     TABLE OF ENERGY LOSS PARAMETERS
+      DATA P(02,006,1),P(02,006,2)/0.86,0.43/,
+     1 P(02,007,1),P(02,007,2)/0.74,0.35/,
+     1 P(02,013,1),P(02,013,2)/0.72,0.37/,
+     1 P(02,028,1),P(02,028,2)/0.52,0.25/
+      DATA  P(6,6,1),P(6,6,2)/ 11.6,5.00/,
+     1 P(06,013,1),P(06,013,2)/ 7.75, 3.15/,
+     1 P(06,028,1),P(06,028,2)/ 5.40, 2.10/,
+     1 P(06,079,1),P(06,079,2)/ 2.54, 0.91/,
+     1 P(07,006,1),P(07,006,2)/ 13.8, 5.70/,
+     1 P(07,028,1),P(07,028,2)/ 6.60, 2.30/,
+     1 P(07,013,1),P(07,013,2)/ 9.60, 3.60/,
+     1 P(07,079,1),P(07,079,2)/ 3.00, 0.90/,
+     1 P(08,006,1),P(08,006,2)/ 19.0, 7.50/,
+     1 P(08,013,1),P(08,013,2)/ 11.7, 4.23/,
+     1 P(08,028,1),P(08,028,2)/ 7.90, 2.50/,
+     1 P(08,079,1),P(08,079,2)/ 3.80, 1.10/,
+     1 P(10,006,1),P(10,006,2)/ 21.4, 10.2/
+      DATA P(10,028,1),P(10,028,2)/ 36.2, 16.9/,
+     1 P(13,006,1),P(13,006,2)/ 36.4, 13.2/,
+     1 P(13,013,1),P(13,013,2)/ 13.8, 1.50/
+C     TABLE NOT APPLICABLE FOR ENERGIES LESS THAN 10 MEV
+      IF (IC.GT.15) GO TO 100
+      IF (EI.LE.10.00) GO TO 100
+      POWER = P(IC,ITC,1) - P(IC,ITC,2)*ALOG10(EI)
+      ELOSS = POWER*THICK
+      ECOR=EI-ELOSS
+      EI=ECOR
+ 100  CONTINUE
+      RETURN
+      END
+      SUBROUTINE DWPLOT(IAST,X,Y,NPTS,KBGN,IEVERY,IANG,KEY,TITLE)
+      DIMENSION TITLE(10),ALIST(11)
+      DIMENSION X(1),Y(1)
+      COMMON /PLOT/  NPLOT,JPLOT
+      COMMON/MAT/ MATRIX(101,101)
+      DATA ICOLON,IDASH,IBLANK,IEQUAL/1H@,1H-,1H ,1H=/
+      IF(KEY)100,200,300
+  100 YMAX=Y(KBGN)
+      YMIN=YMAX
+      YTRY=0.0
+      LOCK=1
+      DO 6 I=1,101
+      DO 6 J=1,101
+      MATRIX(J,I)=IBLANK
+      IF((I.EQ.1).OR.(I.EQ.101))MATRIX(J,I)=ICOLON
+    6 CONTINUE
+      IF(IANG)2,1,2
+    1 XMAX=X(KBGN)
+      XMIN=XMAX
+      ICODE = 1
+      GO TO 200
+    2 XMAX=190.
+      XMIN=-10.
+      ICODE=2
+  200 NPTSP=IEVERY*(NPTS-1)+KBGN
+      DO 5 I=KBGN,NPTSP,IEVERY
+      YT = Y(I)
+      IF(YT.LE.0.0)GO TO 5
+      IF(YMAX.LT.Y(I))YMAX=Y(I)
+      IF(YMIN.GT.Y(I))YMIN=Y(I)
+      GO TO (4,5),ICODE
+    4 IF(XMAX.LT.X(I))XMAX=X(I)
+      IF(XMIN.GT.X(I))XMIN=X(I)
+    5 CONTINUE
+      RETURN
+  300 CONTINUE
+      LOCK=2
+  400 XSTEP=(XMAX-XMIN )/100.
+      STP = FLOAT(NPLOT-1)
+      YSTEP = (YMAX-YMIN)/ STP
+      NPTSP=IEVERY*(NPTS-1)+KBGN
+      DO 11 I=KBGN,NPTSP,IEVERY
+      YT = Y(I)
+      IF(YT.LE.0.0)GO TO 11
+      L=(X(I)-XMIN)/XSTEP+1.5
+   23 J=(YMAX-Y(I))/YSTEP+1.5
+      IF(J.GT.NPLOT) GO TO 11
+      IF(J.LE.0) GO TO 11
+   25 IF(( MATRIX(J,L).EQ.ICOLON).OR.(MATRIX(J,L).EQ.IBLANK) .OR.
+     *  (MATRIX(J,L).EQ.IAST)) GO TO 26
+      MATRIX(J,L)=IEQUAL
+      GO TO 11
+   26 MATRIX(J,L)=IAST
+   11 CONTINUE
+      IF(KEY.EQ.1)RETURN
+   12 N=6
+      M=5
+   14 IF(IANG.EQ.0)GO TO 500
+      MAX=MAX+1
+      YTRY=YMAX
+  500 WRITE(8,1000)
+      WRITE(8,1007) TITLE
+      WRITE(8,1009)
+      WRITE(8,1005)
+      YHALF=.5*YSTEP
+      DO 15 I=1,NPLOT
+      IF((I.EQ.1).OR.(I.EQ.NPLOT))GO TO 16
+      YLINE=YMAX-I*YSTEP+YHALF
+      IF(YLINE.LE.YTRY)GO TO 16
+      YPRINT = YMAX - YSTEP*FLOAT(I-1)
+      WRITE(8,1008)YPRINT,(MATRIX(I,J),J=1,101)
+   15 CONTINUE
+      GOTO 18
+   16 DO 17 J=1,101
+      IF(MATRIX(I,J).NE.IBLANK)GO TO 17
+      MATRIX(I,J)=IDASH
+      IF(((J-N)/M*M).EQ.(J-N))MATRIX(I,J)=ICOLON
+   17 CONTINUE
+  700 IF(I.EQ.1)YPRINT=YMAX
+      IF(I.EQ.NPLOT)YPRINT = YMIN
+      WRITE(8,1008)YPRINT,(MATRIX(I,J),J=1,101)
+      IF(I.NE.1)YTRY=YMIN-YSTEP-1.
+      GO TO 15
+   18 CONTINUE
+   21 WRITE(8,1005)
+      WRITE(8,1006)
+      RETURN
+ 1000 FORMAT(1H1)
+ 1003 FORMAT(17X,10(F4.1,6X))
+ 1005 FORMAT(12X,6HENERGY,6X,
+     1           92H0    10   20   30   40   50   60   70   80   90  100
+     *  110  120  130  140  150  160  170  180  )
+ 1006 FORMAT(60X,18HANGLE (IN DEGREES) )
+ 1007 FORMAT(1H0,30X,10A6)
+ 1008 FORMAT(9X,F9.3,1X,101A1)
+ 1009 FORMAT(1H0)
+      END
+
